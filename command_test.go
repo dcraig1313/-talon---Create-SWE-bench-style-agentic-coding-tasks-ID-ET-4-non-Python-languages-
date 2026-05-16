@@ -2674,6 +2674,28 @@ func TestCustomFlagsUsed(t *testing.T) {
 	assert.NoError(t, err, "Run returned unexpected error")
 }
 
+// Regression for #2229. A user-defined --verbose/-v flag should take
+// precedence over the version flag's default -v alias instead of being
+// silently shadowed by it.
+func TestVersionFlagYieldsAliasToUserFlag(t *testing.T) {
+	var seen bool
+	cmd := &Command{
+		Name:    "demo",
+		Version: "1.0.0",
+		Flags: []Flag{
+			&BoolFlag{Name: "verbose", Aliases: []string{"v"}},
+		},
+		Writer: io.Discard,
+		Action: func(_ context.Context, c *Command) error {
+			seen = c.Bool("verbose")
+			return nil
+		},
+	}
+	err := cmd.Run(buildTestContext(t), []string{"demo", "-v"})
+	assert.NoError(t, err)
+	assert.True(t, seen, "expected --verbose to be set when -v is passed")
+}
+
 func TestCustomHelpVersionFlags(t *testing.T) {
 	cmd := &Command{
 		Writer: io.Discard,

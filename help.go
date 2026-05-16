@@ -459,13 +459,20 @@ func DefaultPrintHelp(out io.Writer, templ string, data any) {
 }
 
 func checkVersion(cmd *Command) bool {
-	found := false
-	for _, name := range VersionFlag.Names() {
-		if cmd.Bool(name) {
-			found = true
+	// Look up the actual version flag attached to this command (which
+	// may have had clashing aliases stripped during setup) rather than
+	// going through cmd.Bool by name. cmd.Bool resolves through
+	// aliases, so when a user-defined flag claims one of the default
+	// version flag's aliases (commonly -v for --verbose), Bool would
+	// return the user flag's value and trigger the version path. See
+	// #2229.
+	primary := VersionFlag.Names()[0]
+	for _, f := range cmd.appliedFlags {
+		if names := f.Names(); len(names) > 0 && names[0] == primary {
+			return f.IsSet()
 		}
 	}
-	return found
+	return false
 }
 
 func checkShellCompleteFlag(c *Command, arguments []string) (bool, []string) {
